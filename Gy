@@ -1,0 +1,141 @@
+local Players = game:GetService("Players")
+local HttpService = game:GetService("HttpService")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local ANIM_ID = "70883871260184"
+local LP = Players.LocalPlayer
+
+local char = LP.Character or LP.CharacterAdded:Wait()
+char:WaitForChild("Humanoid")
+
+-- Gebruik altijd PlayerGui zodat het op mobiel zeker zichtbaar is
+local uiParent = LP:WaitForChild("PlayerGui")
+local old = uiParent:FindFirstChild("FlasherUI")
+if old then old:Destroy() end
+
+local sg = Instance.new("ScreenGui")
+sg.Name = "FlasherUI"
+sg.ResetOnSpawn = false
+sg.Parent = uiParent
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 200, 0, 90)
+frame.Position = UDim2.new(0.5, -100, 0.1, 0)
+frame.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+frame.BorderSizePixel = 0
+frame.Active = true
+frame.Parent = sg
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 22)
+title.BackgroundTransparency = 1
+title.Text = "Flasher (sleep mij)"
+title.TextColor3 = Color3.fromRGB(200, 200, 200)
+title.TextSize = 11
+title.Parent = frame
+
+local btn = Instance.new("TextButton")
+btn.Size = UDim2.new(1, -20, 0, 28)
+btn.Position = UDim2.new(0, 10, 0, 24)
+btn.BackgroundColor3 = Color3.fromRGB(200, 20, 60)
+btn.Text = "FLASH (Giant)"
+btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+btn.Font = Enum.Font.GothamBold
+btn.TextSize = 12
+btn.Parent = frame
+
+local btn2 = Instance.new("TextButton")
+btn2.Size = UDim2.new(1, -20, 0, 28)
+btn2.Position = UDim2.new(0, 10, 0, 56)
+btn2.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+btn2.Text = "ANTI-FLASH"
+btn2.TextColor3 = Color3.fromRGB(255, 255, 255)
+btn2.Font = Enum.Font.GothamBold
+btn2.TextSize = 12
+btn2.Parent = frame
+
+-- Drag functie
+local dragging, dragStart, startPos = false, nil, nil
+frame.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = frame.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then dragging = false end
+        end)
+    end
+end)
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local d = input.Position - dragStart
+        frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y)
+    end
+end)
+
+local flashOn = false
+local track = nil
+
+local function startFlash()
+    local c = LP.Character
+    if not c then return end
+    local h = c:FindFirstChildOfClass("Humanoid")
+    local a = h and h:FindFirstChildOfClass("Animator")
+    if not a then warn("Geen Animator"); return end
+
+    local animate = c:FindFirstChild("Animate")
+    if animate then animate.Disabled = true end
+
+    for _, part in ipairs(c:GetChildren()) do
+        if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
+            part.Transparency = 1
+        end
+    end
+
+    local anim = Instance.new("Animation")
+    anim.AnimationId = "rbxassetid://" .. ANIM_ID
+    local ok, t = pcall(function() return a:LoadAnimation(anim) end)
+    if ok and t then
+        track = t
+        track.Priority = Enum.AnimationPriority.Action4
+        track:Play()
+        track.TimePosition = 0.01
+        track:AdjustSpeed(0)
+    else
+        warn("LoadAnimation faalde: " .. tostring(t))
+    end
+end
+
+local function stopFlash()
+    local c = LP.Character
+    if not c then return end
+    if track then track:Stop() track = nil end
+    local h = c:FindFirstChildOfClass("Humanoid")
+    local a = h and h:FindFirstChildOfClass("Animator")
+    if a then
+        for _, t in ipairs(a:GetPlayingAnimationTracks()) do pcall(function() t:Stop() end) end
+    end
+    for _, part in ipairs(c:GetChildren()) do
+        if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
+            part.Transparency = 0
+        end
+    end
+    local animate = c:FindFirstChild("Animate")
+    if animate then animate.Disabled = false end
+end
+
+btn.MouseButton1Click:Connect(function()
+    flashOn = not flashOn
+    btn.BackgroundColor3 = flashOn and Color3.fromRGB(0, 180, 80) or Color3.fromRGB(200, 20, 60)
+    if flashOn then startFlash() else stopFlash() end
+end)
+
+btn2.MouseButton1Click:Connect(function()
+    btn2.BackgroundColor3 = btn2.BackgroundColor3 == Color3.fromRGB(0, 180, 80) and Color3.fromRGB(40, 40, 40) or Color3.fromRGB(0, 180, 80)
+end)
+
+LP.CharacterAdded:Connect(function(newChar)
+    newChar:WaitForChild("Humanoid")
+    if flashOn then task.wait(0.5) startFlash() end
+end)
